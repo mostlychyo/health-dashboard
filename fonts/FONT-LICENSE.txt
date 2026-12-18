@@ -1,0 +1,3 @@
+Bravo (BravoRG) by Michael Chereda, 2013 — https://www.behance.net/mchereda
+Distributed as a free font under the SIL Open Font License 1.1 (per the designer's release, e.g. 1001fonts.com/bravo-font.html).
+Converted from OTF to WOFF2 for web use; glyphs unchanged.

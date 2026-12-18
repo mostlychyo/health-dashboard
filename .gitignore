@@ -1,0 +1,9 @@
+# Never commit health data
+*.zip
+*.xml
+*.csv
+*.gpx
+export*/
+apple_health_export/
+Takeout/
+.DS_Store
