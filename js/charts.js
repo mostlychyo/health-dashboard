@@ -112,5 +112,64 @@
     legend(el, series);
   }
 
-  window.Charts = { line, bars, hideTip };
+
+  const STAGES = [['awake', 'Awake'], ['rem', 'REM'], ['light', 'Light'], ['deep', 'Deep']];
+  const STAGE_COLORS = { awake: '#f2b8a2', rem: '#a99be0', light: '#8fd0bf', deep: '#111111' };
+  const clock = d3.utcFormat('%-I:%M %p');
+
+  /* Hypnogram: segs [[startWallMs, endWallMs, stage]] */
+  function hypno(el, opts) {
+    const segs = opts.segs;
+    if (!segs || !segs.length) { el.textContent = 'No stage data for this night.'; return; }
+    const labels = Object.fromEntries(STAGES);
+    if (opts.lightLabel) labels.light = opts.lightLabel;
+    const { svg, W, H } = frame(el, opts.label, 260);
+    const m = { t: 10, r: 12, b: 28, l: 62 };
+    const x = d3.scaleUtc().domain([segs[0][0], d3.max(segs, (s) => s[1])]).range([m.l, W - m.r]);
+    const y = d3.scaleBand().domain(STAGES.map((s) => s[0])).range([m.t, H - m.b]).paddingInner(0.28);
+    svg.append('g').selectAll('rect').data(STAGES).join('rect')
+      .attr('x', m.l).attr('width', W - m.l - m.r).attr('y', (s) => y(s[0])).attr('height', y.bandwidth()).attr('rx', 10)
+      .style('fill', '#f6f3ee');
+    svg.append('g').selectAll('text').data(STAGES).join('text')
+      .attr('x', 0).attr('y', (s) => y(s[0]) + y.bandwidth() / 2).attr('dy', '0.35em').text((s) => labels[s[0]]);
+    // connectors show the path through the night
+    const path = [];
+    segs.forEach((s) => { path.push([x(s[0]), y(s[2]) + y.bandwidth() / 2]); path.push([x(s[1]), y(s[2]) + y.bandwidth() / 2]); });
+    svg.append('path').attr('d', d3.line().curve(d3.curveStepAfter)(path)).style('fill', 'none').style('stroke', '#d8d2ca').style('stroke-width', 1);
+    svg.append('g').selectAll('rect').data(segs).join('rect')
+      .attr('x', (s) => x(s[0])).attr('width', (s) => Math.max(1.5, x(s[1]) - x(s[0])))
+      .attr('y', (s) => y(s[2])).attr('height', y.bandwidth()).attr('rx', Math.min(6, y.bandwidth() / 3))
+      .style('fill', (s) => STAGE_COLORS[s[2]])
+      .on('pointermove', (e, s) => showTip(e, `${labels[s[2]]} · ${clock(new Date(s[0]))} – ${clock(new Date(s[1]))} · ${Math.round((s[1] - s[0]) / 60000)} min`))
+      .on('pointerleave', hideTip);
+    svg.append('g').attr('transform', `translate(0,${H - m.b + 6})`).call(d3.axisBottom(x).ticks(d3.utcHour.every(W < 480 ? 2 : 1)).tickFormat(d3.utcFormat('%-I %p')).tickSize(0).tickPadding(6));
+  }
+
+  /* Stacked stage bars per night; onPick(date) when a bar is clicked */
+  function stageBars(el, opts) {
+    const rows = opts.rows;
+    if (!rows.length) { el.textContent = 'No nights with stage data.'; return; }
+    const { svg, W, H } = frame(el, opts.label, 220);
+    const m = { t: 10, r: 8, b: 26, l: 30 };
+    const keys = ['deep', 'light', 'rem', 'awake'];
+    const x = d3.scaleBand().domain(rows.map((r) => r.date)).range([m.l, W - m.r]).padding(0.28);
+    const y = d3.scaleLinear().domain([0, Math.max(9, d3.max(rows, (r) => keys.reduce((a, k) => a + r[k], 0)))]).range([H - m.b, m.t]);
+    svg.append('g').attr('transform', `translate(${m.l},0)`).call(d3.axisLeft(y).ticks(4).tickFormat((d) => d + 'h').tickSize(-(W - m.l - m.r)).tickPadding(6));
+    const every = Math.max(1, Math.ceil(rows.length / (W < 480 ? 4 : 7)));
+    svg.append('g').attr('transform', `translate(0,${H - m.b})`).call(d3.axisBottom(x).tickValues(rows.map((r) => r.date).filter((_, i) => i % every === 0)).tickFormat((d) => dayFmt(parse(d))).tickSize(0).tickPadding(8));
+    const stack = d3.stack().keys(keys)(rows);
+    const g = svg.append('g');
+    stack.forEach((layer) => {
+      g.append('g').selectAll('rect').data(layer).join('rect')
+        .attr('x', (d) => x(d.data.date)).attr('width', x.bandwidth())
+        .attr('y', (d) => y(d[1])).attr('height', (d) => Math.max(0, y(d[0]) - y(d[1])))
+        .style('fill', STAGE_COLORS[layer.key]).style('cursor', 'pointer')
+        .style('opacity', (d) => (opts.selected && d.data.date !== opts.selected ? 0.35 : 1))
+        .on('pointermove', (e, d) => showTip(e, `${dayFmt(parse(d.data.date))} · ${layer.key} ${(d.data[layer.key]).toFixed(1)} h`))
+        .on('pointerleave', hideTip)
+        .on('click', (e, d) => { hideTip(); opts.onPick && opts.onPick(d.data.date); });
+    });
+  }
+
+  window.Charts = { line, bars, hypno, stageBars, hideTip, STAGE_COLORS };
 })();

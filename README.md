@@ -17,6 +17,7 @@ A private dashboard for your Apple Health and Fitbit data. Drop your export zips
 - **Apple Watch:** resting heart rate, HRV (SDNN), sleep and stages, steps, respiratory rate, exercise minutes, active calories and VO₂ max, with a baseline table.
 - **Fitbit:** monthly trends for resting heart rate, sleep, HRV (RMSSD) and Readiness, plus your first 3 months compared with your last 6 weeks.
 - **Watch vs Fitbit:** sleep and resting heart rate side by side on the days both devices were worn.
+- **Sleep:** a night-by-night chart of your sleep stages (deep, core/light, REM, awake) through the night, plus your last 14 nights stacked by stage. Tap a night to open it.
 
 Data that Google Health copied in from Apple Health, and Fitbit's duplicate sleep records, are filtered out so nothing is counted twice. HRV is never compared across devices: Apple reports SDNN and Fitbit reports RMSSD, which are different measures.
 
@@ -31,6 +32,6 @@ python3 -m http.server 8000
 
 ## Tech
 
-Plain HTML/CSS/JS, no build step. [fflate](https://github.com/101arrowz/fflate) streams the zip, so only the needed files are decompressed. A 400 MB Apple export takes a few seconds. [d3](https://d3js.org) draws the charts. Both are bundled in `vendor/`. Font: Bravo by Michael Chereda (SIL OFL), in `fonts/`.
+Plain HTML/CSS/JS, no build step. [fflate](https://github.com/101arrowz/fflate) streams the zip, so only the needed files are decompressed. A 400 MB Apple export takes a few seconds. [d3](https://d3js.org) draws the charts. Both are bundled in `vendor/`. Fonts: Bravo by Michael Chereda (SIL OFL) for titles and numbers; Olympus Mount by Imagex for text. Both are in `fonts/`.
 
 Not medical advice.

@@ -89,16 +89,20 @@
           if (watch) day(d).worn = true;
           break;
         case 'HKCategoryTypeIdentifierSleepAnalysis': {
-          if (!watch || !value || value.indexOf('Asleep') < 0) break;
+          if (!watch || !value) break;
+          const asleep = value.indexOf('Asleep') >= 0, awake = /Awake$/.test(value);
+          if (!asleep && !awake) break; // InBed is skipped
           const end = attr(tag, 'endDate');
           if (!end) break;
           const hrs = (appleReal(end) - appleReal(start)) / HOUR;
           if (!(hrs > 0)) break;
-          const n = nightFromWall(appleWall(start));
-          const stage = value.replace('HKCategoryValueSleepAnalysisAsleep', '');
+          const w0 = appleWall(start);
+          const n = nightFromWall(w0);
           let o = nights.get(n);
-          if (!o) { o = { Core: 0, Deep: 0, REM: 0, Unspecified: 0 }; nights.set(n, o); }
-          o[stage in o ? stage : 'Unspecified'] += hrs;
+          if (!o) { o = { Core: 0, Deep: 0, REM: 0, Unspecified: 0, segs: [] }; nights.set(n, o); }
+          const stage = asleep ? value.replace('HKCategoryValueSleepAnalysisAsleep', '') : 'Awake';
+          if (asleep) o[stage in o ? stage : 'Unspecified'] += hrs;
+          o.segs.push([w0, w0 + hrs * HOUR, { Deep: 'deep', REM: 'rem', Awake: 'awake' }[stage] || 'light']);
           break;
         }
         default: {
@@ -148,7 +152,7 @@
             r.rhr = mean(o.rhr); r.hrv = mean(o.hrv); r.resp = mean(o.resp); r.vo2max = mean(o.vo2);
             r.exercise = o.exercise || null; r.kcal = o.kcal ? Math.round(o.kcal) : null; r.worn = o.worn;
           }
-          if (total >= 2) { r.sleep = total; r.deep = s.Deep; r.rem = s.REM; r.core = s.Core; }
+          if (total >= 2) { r.sleep = total; r.deep = s.Deep; r.rem = s.REM; r.core = s.Core; r.stages = s.segs.sort((a, b) => a[0] - b[0]); }
           rows.push(r);
         }
         return { rows, records };
@@ -215,8 +219,11 @@
       [/Google Health\/.*\/UserSleepStages_[^/]*\.csv$/, (r) => {
         const mins = (Date.parse(r.sleep_stage_end) - Date.parse(r.sleep_stage_start)) / 60000;
         if (!(mins > 0)) return;
-        const o = stages.get(r.sleep_id) || {};
+        const o = stages.get(r.sleep_id) || { segs: [] };
         o[r.sleep_stage_type] = (o[r.sleep_stage_type] || 0) + mins;
+        const w0 = Date.parse(r.sleep_stage_start) + offsetMs(r.start_utc_offset);
+        const t = r.sleep_stage_type;
+        o.segs.push([w0, w0 + mins * 60000, t === 'DEEP' ? 'deep' : t === 'REM' ? 'rem' : /WAKE|AWAKE|RESTLESS/.test(t) ? 'awake' : 'light']);
         stages.set(r.sleep_id, o);
       }],
       [/Google Health\/.*\/UserSleepScores_[^/]*\.csv$/, (r) => scores.set(r.sleep_id, num(r.overall_score))],
@@ -273,6 +280,7 @@
             const st = stages.get(b.id) || {};
             r.sleep = b.mins / 60; r.deep = (st.DEEP || 0) / 60; r.rem = (st.REM || 0) / 60; r.light = (st.LIGHT || 0) / 60;
             r.sleepScore = scores.has(b.id) ? scores.get(b.id) : null;
+            if (st.segs) r.stages = st.segs.sort((a, c) => a[0] - c[0]);
           }
           rows.push(r);
         }

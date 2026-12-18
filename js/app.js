@@ -4,7 +4,7 @@
   const $ = (id) => document.getElementById(id);
   const COLORS = { watch: '#111111', fitbit: '#4fae98' };
   const DAY = 864e5;
-  const state = { apple: null, fitbit: null, watchStart: null, appleLast: null, busy: 0 };
+  const state = { apple: null, fitbit: null, watchStart: null, appleLast: null, busy: 0, sleepNight: null, sleepDevice: null };
 
   // ---------- helpers ----------
   const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
@@ -80,7 +80,7 @@
   drop.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); $('file-input').click(); } });
   $('add-btn').addEventListener('click', () => $('file-input').click());
   $('clear-btn').addEventListener('click', () => {
-    state.apple = state.fitbit = state.watchStart = null;
+    state.apple = state.fitbit = state.watchStart = state.sleepNight = state.sleepDevice = null;
     $('sections').replaceChildren(); $('hero').replaceChildren(); $('add-btn').hidden = $('clear-btn').hidden = true;
     Charts.hideTip(); showLanding(); window.scrollTo(0, 0);
   });
@@ -184,6 +184,7 @@
     if (apple.length) renderApple(apple);
     if (fitbit.length) renderFitbit(fitbit);
     if (apple.length && fitbit.length) renderCompare(apple, fitbit);
+    renderSleep(apple, fitbit);
     const jobs = pending; pending = [];
     requestAnimationFrame(() => jobs.forEach((f) => f()));
   }
@@ -275,6 +276,105 @@
       if (sd && trend.rhr.change !== null && Math.abs(trend.rhr.change) > 2 * sd) notes.push(`The resting heart rate change (${signed(trend.rhr.change)} bpm) is more than twice its normal day-to-day swing (±${fmt(sd)} bpm), so it's likely a real change, not noise. Sleep, training, stress, alcohol and illness all move it.`);
       table(s, 'First 3 months vs last 6 weeks', ['Metric', 'First 3 months', 'Last 6 weeks', 'Change', 'Days'], defs.map(([l, f, d]) => [l, fmt(trend[f].early, d), fmt(trend[f].recent, d), signed(trend[f].change, d), String(trend[f].n)]).filter((r) => r[1] !== '—' || r[2] !== '—'), notes);
     }
+  }
+
+
+  // ---------- Sleep ----------
+  const sumStages = (segs) => {
+    const o = { deep: 0, light: 0, rem: 0, awake: 0 };
+    segs.forEach((s) => { o[s[2]] += (s[1] - s[0]) / 3.6e6; });
+    return o;
+  };
+  function renderSleep(apple, fitbit) {
+    const byDev = { watch: new Map(apple.filter((r) => r.stages).map((r) => [r.date, r])), fitbit: new Map(fitbit.filter((r) => r.stages).map((r) => [r.date, r])) };
+    if (!byDev.watch.size && !byDev.fitbit.size) return;
+    const s = section('Sleep', 'moon', 'lav', 'Your nights, stage by stage');
+    const body = el('div');
+    s.appendChild(body);
+    const draw = () => {
+      body.replaceChildren();
+      Charts.hideTip();
+      const devs = ['watch', 'fitbit'].filter((d) => byDev[d].size);
+      if (!state.sleepDevice || !byDev[state.sleepDevice].size) state.sleepDevice = devs[0];
+      const map = byDev[state.sleepDevice];
+      const dates = [...map.keys()].sort();
+      if (!state.sleepNight || !map.has(state.sleepNight)) state.sleepNight = dates[dates.length - 1];
+      const night = map.get(state.sleepNight);
+      const lightLabel = state.sleepDevice === 'watch' ? 'Core' : 'Light';
+
+      // controls
+      const bar = el('div', 'sleep-controls');
+      if (devs.length > 1) {
+        const seg = el('div', 'segmented');
+        devs.forEach((d) => {
+          const b = el('button', 'seg' + (d === state.sleepDevice ? ' on' : ''));
+          b.append(icon(d === 'watch' ? 'watch' : 'band'), document.createTextNode(d === 'watch' ? 'Apple Watch' : 'Fitbit'));
+          b.setAttribute('aria-pressed', d === state.sleepDevice);
+          b.addEventListener('click', () => { state.sleepDevice = d; draw(); });
+          seg.appendChild(b);
+        });
+        bar.appendChild(seg);
+      }
+      const nav = el('div', 'night-nav');
+      const idx = dates.indexOf(state.sleepNight);
+      const prev = el('button', 'btn round'); prev.appendChild(icon('chev')); prev.classList.add('flip'); prev.setAttribute('aria-label', 'Previous night'); prev.disabled = idx <= 0;
+      const next = el('button', 'btn round'); next.appendChild(icon('chev')); next.setAttribute('aria-label', 'Next night'); next.disabled = idx >= dates.length - 1;
+      prev.addEventListener('click', () => { state.sleepNight = dates[idx - 1]; draw(); });
+      next.addEventListener('click', () => { state.sleepNight = dates[idx + 1]; draw(); });
+      const label = el('div', 'night-label', 'Night of ' + d3.utcFormat('%a %-d %b')(new Date(toMs(state.sleepNight))));
+      nav.append(prev, label, next);
+      bar.appendChild(nav);
+      body.appendChild(bar);
+
+      // night card: hypnogram + stage totals
+      const segs = night.stages;
+      const tot = sumStages(segs);
+      const asleep = tot.deep + tot.light + tot.rem;
+      const card = el('div', 'card sleep-night');
+      const head = el('div', 'sleep-head');
+      const big = el('div', 'sleep-total');
+      big.append(el('span', 'v', fmt(asleep)), el('small', null, 'h asleep'));
+      const fmtClock = d3.utcFormat('%-I:%M %p');
+      head.append(big, el('div', 'sleep-window', `${fmtClock(new Date(segs[0][0]))} – ${fmtClock(new Date(d3.max(segs, (x) => x[1])))}`));
+      card.appendChild(head);
+      const box = el('div', 'chart');
+      card.appendChild(box);
+      const legend = el('div', 'stage-legend');
+      [['deep', 'Deep'], ['light', lightLabel], ['rem', 'REM'], ['awake', 'Awake']].forEach(([k, n]) => {
+        const it = el('div', 'stage');
+        const sw = el('i', 'sw'); sw.style.background = Charts.STAGE_COLORS[k];
+        const txt = el('div');
+        txt.append(el('div', 'k', n));
+        const v = el('div', 'v', `${Math.round(tot[k] * 60)} min`);
+        const pct = k === 'awake' ? '' : ` · ${Math.round((tot[k] / asleep) * 100)}%`;
+        v.appendChild(el('small', null, pct));
+        txt.appendChild(v);
+        it.append(sw, txt);
+        legend.appendChild(it);
+      });
+      card.appendChild(legend);
+      body.appendChild(card);
+
+      // last 14 nights, stacked by stage; click a bar to open that night
+      const recent = dates.slice(-14).map((d) => ({ date: d, ...sumStages(map.get(d).stages) }));
+      const c2 = el('div', 'card');
+      c2.append(el('h3', 'ctitle', 'Last 14 tracked nights'), el('p', 'csub', 'Tap a night to open it.'));
+      const box2 = el('div', 'chart');
+      c2.appendChild(box2);
+      const avgN = (k) => d3.mean(recent, (r) => r[k]);
+      const ul = el('ul', 'notes');
+      ul.appendChild(el('li', null, `Average: ${fmt(avgN('deep'))} h deep, ${fmt(avgN('rem'))} h REM, ${fmt(avgN('light'))} h ${lightLabel.toLowerCase()}.`));
+      ul.appendChild(el('li', null, 'Sleep cycles run about 90 minutes: deep sleep mostly early in the night, REM growing toward morning. Stage estimates from wrist devices are approximate.'));
+      c2.appendChild(ul);
+      body.appendChild(c2);
+
+      const w = state.sleepDevice === 'watch' ? 'Apple Watch' : 'Fitbit';
+      requestAnimationFrame(() => {
+        Charts.hypno(box, { segs, lightLabel, label: `${w} sleep stages through the night` });
+        Charts.stageBars(box2, { rows: recent, selected: state.sleepNight, label: `${w} sleep stages for the last 14 nights`, onPick: (d) => { state.sleepNight = d; draw(); } });
+      });
+    };
+    draw();
   }
 
   function renderCompare(apple, fitbit) {

@@ -1,4 +1,6 @@
 @font-face { font-family: 'Bravo'; src: url('../fonts/bravo-rg.woff2') format('woff2'); font-weight: 400; font-style: normal; font-display: swap; }
+/* Olympus Mount has blank glyphs for · – — • − ’, so those fall through to Bravo */
+@font-face { font-family: 'Olympus Mount'; src: url('../fonts/olympus-mount.woff2') format('woff2'); font-weight: 400; font-style: normal; font-display: swap; unicode-range: U+0000-00B6, U+00B8-2012, U+2015-2018, U+201A-2021, U+2023-2211, U+2213-FFFF; }
 :root {
   --bg: #f6f3ee;
   --card: #ffffff;
@@ -14,7 +16,8 @@
   --r-xl: 36px;
   --r-lg: 28px;
   --r-md: 20px;
-  --font: "Bravo", "Arial Narrow", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --display: "Bravo", "Arial Narrow", sans-serif;
+  --font: "Olympus Mount", "Bravo", "Arial Narrow", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
 }
 * { box-sizing: border-box; }
 html, body { margin: 0; background: var(--bg); color: var(--ink); font-family: var(--font); font-size: 18px; letter-spacing: .02em; line-height: 1.5; -webkit-font-smoothing: antialiased; }
@@ -29,7 +32,7 @@ svg.i { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-widt
 .brand-mark { width: 34px; height: 34px; border-radius: 50%; background: var(--ink); color: #fff; display: grid; place-items: center; }
 .brand-mark svg.i { width: 18px; height: 18px; stroke-width: 2.2; }
 .topbar-actions { display: flex; gap: 10px; }
-.btn { font: inherit; font-size: 16px; display: inline-flex; align-items: center; gap: 8px; padding: 10px 20px; border-radius: 999px; border: 1px solid var(--line); background: var(--card); color: var(--ink); cursor: pointer; transition: transform .15s; }
+.btn { font: inherit; text-transform: inherit; letter-spacing: inherit; font-size: 16px; display: inline-flex; align-items: center; gap: 8px; padding: 10px 20px; border-radius: 999px; border: 1px solid var(--line); background: var(--card); color: var(--ink); cursor: pointer; transition: transform .15s; }
 .btn svg.i { width: 18px; height: 18px; }
 .btn:hover { transform: translateY(-1px); }
 .btn.dark { background: var(--ink); color: #fff; border-color: var(--ink); }
@@ -161,3 +164,34 @@ td:first-child { color: #3c3935; }
   .tile .ticon { margin-bottom: 14px; }
   .hero .rings { top: -120px; }
 }
+
+/* Bravo for titles and numbers; Olympus Mount (capitals only) for text */
+body { text-transform: uppercase; letter-spacing: .06em; }
+code, input { text-transform: none; }
+.brand, .landing h1, .title, .section-head h2, .drop strong, .card h3.ctitle,
+.hero .num, .hero-stat .v, .tile .big, td:not(:first-child), .chart text, .chart .tick text, .tip, .range input { font-family: var(--display); text-transform: none; letter-spacing: .02em; }
+
+/* Sleep */
+.sleep-controls { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 16px; }
+.segmented { display: inline-flex; background: var(--card); border-radius: 999px; padding: 5px; gap: 4px; }
+.seg { font: inherit; font-size: 15px; text-transform: inherit; letter-spacing: inherit; display: inline-flex; align-items: center; gap: 8px; border: 0; background: transparent; color: var(--muted); padding: 8px 16px; border-radius: 999px; cursor: pointer; }
+.seg svg.i { width: 17px; height: 17px; }
+.seg.on { background: var(--ink); color: #fff; }
+.night-nav { display: inline-flex; align-items: center; gap: 12px; margin-left: auto; }
+.night-label { font-size: 16px; min-width: 170px; text-align: center; }
+.btn.round { width: 42px; height: 42px; padding: 0; justify-content: center; }
+.btn.round:disabled { opacity: .35; cursor: default; transform: none; }
+.flip svg.i { transform: rotate(180deg); }
+.sleep-night { margin-bottom: 16px; }
+.sleep-head { display: flex; justify-content: space-between; align-items: baseline; flex-wrap: wrap; gap: 8px; }
+.sleep-total .v { font-family: var(--display); font-size: 56px; line-height: 1; }
+.sleep-total small { margin-left: 8px; color: var(--muted); font-size: 15px; }
+.sleep-window { font-family: var(--display); color: var(--muted); font-size: 18px; text-transform: none; }
+.chart text { text-transform: none; }
+.stage-legend { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 12px; margin-top: 18px; }
+.stage { display: flex; gap: 12px; align-items: center; background: var(--bg); border-radius: var(--r-md); padding: 14px 16px; }
+.stage .sw { width: 14px; height: 36px; border-radius: 7px; flex: none; }
+.stage .k { font-size: 13px; color: var(--muted); }
+.stage .v { font-family: var(--display); font-size: 22px; text-transform: none; }
+.stage .v small { font-size: 14px; color: var(--muted); }
+.tile .sub, .hero .sub, .section-head .fine, .range, .night-label { font-family: var(--display); text-transform: none; letter-spacing: .03em; }
